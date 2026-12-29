@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Сыграйте в шахматы против нейросети, обученной с нуля на партиях Lichess. Ходы вычисляются в браузере.">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Chess Lab · Шахматы с нейросетью</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="./chess.css">
+<script type="module" src="./app.js"></script></head>
+<body>
+<header><div class="top">
+  <div class="brand"><span class="logo" id="logo"></span>Chess Lab<span class="tag">SLOWLAD.IN</span></div>
+  <div class="actions"><span class="local"><i></i>В браузере</span><button id="about" class="icon" aria-label="Об игре" title="Об игре" data-i="help"></button></div>
+</div></header>
+<main>
+<section class="table" aria-label="Игровая доска">
+  <div class="player" id="north"></div>
+  <div class="board" id="board" role="group" aria-label="Шахматная доска"></div>
+  <div class="player" id="south"></div>
+</section>
+<aside>
+  <div class="toolbar">
+    <button class="primary" id="new"><span data-i="plus"></span>Новая партия</button>
+    <button class="icon" id="flip" data-i="flip" title="Перевернуть доску" aria-label="Перевернуть доску"></button>
+    <button class="icon" id="undo" data-i="undo" title="Вернуть ход" aria-label="Вернуть ход"></button>
+  </div>
+  <section class="panel game">
+    <div class="status"><span class="pulse" id="pulse"></span><h1 id="turn" aria-live="polite">Загрузка…</h1></div>
+    <div class="subline"><span id="side"></span><span id="mode"></span></div>
+    <progress id="progress" max="100" value="0" aria-label="Загрузка модели"></progress><button id="retry" hidden>Повторить загрузку</button><div class="tabs"><button class="active" id="tabMoves">Ходы</button><button id="tabScores">Прогноз модели</button></div>
+    <div class="space">
+      <div id="history" class="scroll"></div>
+      <div id="scores" class="scroll" hidden></div>
+    </div>
+    <div class="foot">
+      <button class="link" id="resign"><span data-i="flag"></span>Сдаться</button>
+      <a href="#" download="ChessLab.pgn" id="pgn"><span data-i="save"></span>Скачать PGN</a>
+    </div>
+  </section>
+  <section class="panel lab">
+    <div class="model-top"><div class="chip" data-i="net"></div><div><strong id="model"></strong><small id="source"></small></div>
+    <a class="plain" id="json" href="#" download="ChessLab.json" title="Скачать прогнозы JSON" aria-label="Скачать прогнозы JSON" data-i="save"></a></div>
+    <div class="metrics"><div><span>Параметры</span><b>11,4 млн</b></div><div><span>Слои</span><b>6</b></div><div><span id="filterLabel">Замены</span><b id="invalid">0 / 0</b></div></div>
+  </section>
+</aside>
+</main>
+<dialog id="settings"><form method="dialog">
+  <div class="head"><h2>Новая партия</h2><button class="plain" value="cancel" aria-label="Закрыть" data-i="x"></button></div>
+  <p>Ваш цвет</p><div class="colors">
+    <label><input type="radio" name="color" value="white" checked><span id="white"></span>Белые</label>
+    <label><input type="radio" name="color" value="black"><span id="black"></span>Чёрные</label>
+    <label><input type="radio" name="color" value="random"><span data-i="shuffle"></span>Любой</label>
+  </div>
+  <p>Правила для модели</p>
+  <label class="choice"><input type="radio" name="mode" value="filtered" checked><span><b>С фильтром</b><small>Играет самый вероятный из допустимых ходов. Замены видны в прогнозе.</small></span></label>
+  <label class="choice"><input type="radio" name="mode" value="strict"><span><b>Строгий режим</b><small>Если самый вероятный ход нарушает правила, модель сразу проигрывает.</small></span></label>
+  <p id="replace">Текущая партия заменится. Перед этим можно <a href="#" download="ChessLab.pgn">скачать PGN</a>.</p>
+  <button class="primary full" value="start">Начать игру</button>
+</form></dialog>
+<dialog id="info"><form method="dialog"><div class="head"><h2>Как играть</h2><button class="plain" data-i="x" aria-label="Закрыть"></button></div>
+<p>Выберите фигуру и поле назначения или перетащите фигуру. Для рокировки передвиньте короля на две клетки. Вернуть ход можно вместе с ответом соперника.</p>
+<p id="origin">Модель обучена с нуля на партиях Lichess. Она видит только последовательность ходов. Все вычисления идут в этой вкладке. Ходы не отправляются на сервер.</p>
+<p>Архитектура <a href="https://huggingface.co/sinha/chess-lm" rel="noopener" target="_blank">Chess-LM S</a> · данные <a href="https://database.lichess.org/" rel="noopener" target="_blank">Lichess</a> в формате UCI от malcouffe за сентябрь–декабрь 2025 года. <a href="./credits.txt" target="_blank" rel="noopener">Источники и лицензии</a></p><p>Во вкладке «Прогноз модели» показаны три первых варианта до фильтрации. Проценты отражают вероятность хода по модели, а не шансы на победу.</p>
+<p>Автоматическая ничья при третьем повторении позиции, по правилу 50 ходов или на границе контекста в 272 полухода. Один сеанс хранит одну партию в памяти. Скачайте запись до закрытия приложения.</p>
+<button class="primary full">Понятно</button></form></dialog>
+<dialog id="promotion"><form method="dialog"><div class="head"><h2>Превращение пешки</h2><button class="plain" value="cancel" data-i="x" aria-label="Отмена"></button></div><div id="promos"></div></form></dialog>
+<dialog id="giveup"><form method="dialog"><h2>Завершить партию?</h2><p>Модель получит победу.</p><div class="endbuttons"><button class="icon" value="cancel">Продолжить</button><button class="primary" value="resign">Сдаться</button></div></form></dialog>
+<div id="notice" role="alert" hidden></div>
+</body></html>
