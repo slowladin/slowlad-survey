@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Chess Lab · Шахматы с нейросетью</title>
 <link rel="icon" href="data:,"><link rel="stylesheet" href="./chess.css?v=3">
-<script type="module" src="./app.js?v=4"></script></head>
+<script type="module" src="./app.js?v=5"></script></head>
 <body>
 <header><div class="top">
   <div class="brand"><span class="logo" id="logo"></span>Chess Lab<span class="tag">SLOWLAD.IN</span></div>
@@ -60,7 +60,7 @@
 </form></dialog>
 <dialog id="info"><form method="dialog"><div class="head"><h2>Как играть</h2><button class="plain" data-i="x" aria-label="Закрыть"></button></div>
 <p>Выберите фигуру и поле назначения или перетащите фигуру. Для рокировки передвиньте короля на две клетки. Вернуть ход можно вместе с ответом соперника.</p>
-<p id="origin">Нажмите на имя соперника или «Новая партия», чтобы выбрать версию SlowKnight. Все четыре модели видят только историю ходов. Вычисления идут в этой вкладке. Ходы не отправляются на сервер.</p>
+<p id="origin">Нажмите на имя соперника или «Новая партия», чтобы выбрать версию SlowKnight. Все четыре модели видят только историю ходов. Вычисления идут в этой вкладке. Ходы не отправляются на сервер. При первом запуске браузер сам загружает модель и по возможности сохраняет её для следующих партий. Устанавливать ничего не нужно.</p>
 <p>01 обучена с нуля. Plus продолжила учиться на общей выборке. Версия W видела партии, где оба игрока имели рейтинг от 2200 на Lichess. При дообучении учитывались только ходы победителя. У 41M восемь слоёв и 40,6 млн параметров. Её обучили с нуля на той же выборке, что и 01. Рейтинг моделей неизвестен.</p>
 <p>За основу взяли архитектуру <a href="https://huggingface.co/sinha/chess-lm" rel="noopener" target="_blank">Chess-LM S</a> · данные <a href="https://database.lichess.org/" rel="noopener" target="_blank">Lichess</a> в формате UCI от malcouffe за сентябрь–декабрь 2025 года. <a href="./credits.txt" target="_blank" rel="noopener">Источники и лицензии</a></p><p>Во вкладке «Прогноз модели» показаны три первых варианта до фильтрации. Проценты отражают вероятность хода по модели, а не шансы на победу.</p>
 <p>Автоматическая ничья при третьем повторении позиции, по правилу 50 ходов или на границе контекста в 272 полухода. Один сеанс хранит одну партию в памяти. Скачайте запись до закрытия приложения.</p>

@@ -1,4 +1,4 @@
-import {fetchDecoder} from "./runtime.mjs?v=4";
+import {fetchDecoder} from "./runtime.mjs?v=5";
 import {MODELS,TOKENS} from "./weights.mjs?v=4";
 
 const ids=new Map(TOKENS.map((v,i)=>[v,i]));
@@ -7,7 +7,7 @@ let net;
 async function load(id){
   const MODEL=MODELS.find(item=>item.id===id);
   if(!MODEL)throw Error("Unknown model");
-  net=await fetchDecoder(MODEL,progress=>postMessage({progress}));
+  net=await fetchDecoder(MODEL,(progress,local)=>postMessage({progress,local}));
   postMessage({ready:true,id,sha:MODEL.sha});
 }
 onmessage=async({data})=>{

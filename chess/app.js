@@ -187,14 +187,14 @@ function switchTo(next){
   $("side").textContent=model.title+" · "+Math.round(model.size/1e6)+" МБ";
   $("mode").textContent="";
   try{
-    const candidate=new Worker(new URL("./worker.mjs?v=4",import.meta.url),{type:"module"});
+    const candidate=new Worker(new URL("./worker.mjs?v=5",import.meta.url),{type:"module"});
     loading=candidate;
     candidate.onerror=()=>{if(loading===candidate)failure();};
     candidate.onmessage=({data})=>{
       if(candidate!==loading)return;
       if(data.progress!==undefined){
         $("progress").value=data.progress;
-        $("turn").textContent=data.progress===100?"Проверка модели…":"Загрузка модели · "+data.progress+"%";
+        $("turn").textContent=data.progress===100?"Проверка модели…":(data.local?"Из кэша · ":"Загрузка модели · ")+data.progress+"%";
         return;
       }
       if(!data.ready||data.id!==model.id||data.sha!==model.sha){failure();return;}

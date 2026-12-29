@@ -129,12 +129,14 @@ export class Decoder {
   }
 }
 
-// Read FP32 shards straight into one backing store. Verify the original Kaggle file.
+// Only known model files enter this cache. Recheck the original SHA even on a hit.
 export async function fetchDecoder(model,notify){
   const bytes=new Uint8Array(model.size);
-  let at=0, shown=-1;
-  for(const name of model.parts||[model.name]){
-    const res=await fetch(new URL(name,self.location.href));
+  const urls=(model.parts||[model.name]).map(name=>new URL(name,self.location.href).href);
+  let at=0, shown=-1, cache;
+  try{cache=await self.caches.open("slowknight-public-weights-v1");}catch{}
+  async function append(res,local){
+    if(!res)throw Error("Missing");
     if(!res.ok||!res.body)throw Error("Download");
     const reader=res.body.getReader();
     for(;;){
@@ -144,12 +146,37 @@ export async function fetchDecoder(model,notify){
       bytes.set(value,at);
       at+=value.length;
       const percent=Math.floor(at*100/bytes.length);
-      if(shown!==percent)notify(percent);
+      if(shown!==percent)notify(percent,local);
       shown=percent;
     }
   }
-  if(at!==model.size)throw Error("Incomplete download");
-  const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
-  if([...digest].map(n=>n.toString(16).padStart(2,"0")).join("")!==model.sha)throw Error("Integrity");
-  return new Decoder(bytes.buffer,model);
+  async function verify(){
+    if(at!==model.size)throw Error("Incomplete download");
+    const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+    if([...digest].map(n=>n.toString(16).padStart(2,"0")).join("")!==model.sha)throw Error("Integrity");
+    return new Decoder(bytes.buffer,model);
+  }
+  if(cache){
+    try{
+      for(const url of urls)await append(await cache.match(url),true);
+      return await verify();
+    }catch{
+      at=0;shown=-1;
+    }
+  }
+  const ends=[0];
+  for(const url of urls){
+    await append(await fetch(url),false);
+    ends.push(at);
+  }
+  const net=await verify();
+  // Storage is optional. Saving can finish in the background while play starts.
+  if(cache){
+    (async()=>{
+      for(const [i,url] of urls.entries()){
+        await cache.put(url,new Response(bytes.subarray(ends[i],ends[i+1])));
+      }
+    })().catch(()=>{});
+  }
+  return net;
 }
