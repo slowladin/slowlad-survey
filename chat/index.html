@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5f0">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Два продолжения · SlowKnight Lab</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./chat.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<main>
+<header>
+ <div class="brand"><img src="./mark.svg" width="36" height="36" alt="">SlowKnight <span>Lab</span></div>
+ <div class="actions"><a href="../chess/">Шахматы ↗</a><button id="info">Как это работает?</button></div>
+</header>
+<section class="hero">
+ <div><div class="kicker"><i></i><span id="mode">Слепое сравнение</span></div>
+ <h1>Два продолжения</h1>
+ <p>Одна модель сначала училась на шахматных партиях. Другая сразу читала тексты. <br>Дай им одно начало и попробуй угадать, где какая.</p></div>
+ <fieldset><legend>Текстовых токенов на модель</legend>
+   <div class="steps">
+     <label><input name="stage" value="500" type="radio"><span>32,8 млн</span></label>
+     <label><input name="stage" value="1500" type="radio"><span>98,3 млн</span></label>
+     <label><input name="stage" value="4000" type="radio" checked><span>262,1 млн</span></label>
+   </div>
+ </fieldset>
+</section>
+<section class="compose">
+ <div class="inline"><label for="prompt">Начало текста</label>
+ <div class="examples"><button id="ru">Пример RU</button><button id="en">Example EN</button></div></div>
+ <textarea id="prompt" rows="2" maxlength="1024" placeholder="Например, «Чтобы проверить свою гипотезу, исследователь решил»" autocomplete="off" spellcheck="false"></textarea>
+ <div class="inline formrow">
+  <div class="params">
+   <label>Длина<select id="length"><option value="16">16 токенов</option><option value="32">32 токена</option><option value="64" selected>64 токена</option><option value="96">96 токенов</option></select></label>
+   <label>Температура<select id="temp"><option value="0">0 · максимум</option><option value="0.5">0,5</option><option value="0.8" selected>0,8</option><option value="1">1,0</option></select></label>
+   <label>Seed<input id="seed" inputmode="numeric" type="number" step="1" min="0" max="2147483647" value="42" required></label>
+   <span id="meter" aria-live="polite"></span>
+  </div>
+  <button id="run" class="primary" disabled>Сравнить <span>→</span></button>
+ </div>
+</section>
+<div class="statusline"><span id="status" role="status">Подготовка словаря…</span><progress id="progress" max="100" value="0" hidden></progress></div>
+<noscript>Для сравнения включи JavaScript. Весь расчёт идёт в браузере.</noscript>
+<section class="history inline">
+ <div class="pager"><button id="prev" aria-label="Предыдущая пара" disabled>←</button><span id="position">Пока нет ответов</span><button id="next" aria-label="Следующая пара" disabled>→</button></div>
+ <div class="actions"><button id="again" disabled>Другой seed</button><button id="reveal" disabled>Раскрыть модели</button></div>
+</section>
+<p id="source" hidden></p>
+<section class="split" aria-label="Сравнение продолжений">
+ <article><div class="inline"><h2><b>A</b><span id="name0">Модель A</span></h2><small id="count0"></small></div><div id="answer0" class="answer" dir="auto"></div></article>
+ <article><div class="inline"><h2><b>B</b><span id="name1">Модель B</span></h2><small id="count1"></small></div><div id="answer1" class="answer" dir="auto"></div></article>
+</section>
+<div class="votes"><span id="ask">Какое продолжение лучше?</span><button id="left" disabled>Выбираю A</button><button id="tie" disabled>Наравне</button><button id="right" disabled>Выбираю B</button></div>
+<footer class="inline"><div><div id="score">Порядок сторон постоянный в пределах серии.</div><small>11,38 млн параметров · RU / EN · <a href="./credits.txt" target="_blank" rel="noopener">Источники</a></small></div>
+ <div class="actions"><button id="export" disabled>Скачать серию</button><button id="reset" disabled>Новая серия</button></div>
+</footer>
+</main>
+<dialog id="about">
+ <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
+ <h2>Как сравнивать</h2>
+ <p>Обе модели дописывают фрагмент на русском или английском. Попробуй начать рассказ или статью. Модели могут повторяться и ошибаться в фактах.</p>
+ <p>В основе первой модели SlowKnight 01 с опытом в миллиард шахматных ходов и отметок конца партии. У второй начальные веса случайные. Затем обе читали один и тот же текст из Википедии, поровну токенов каждого языка.</p>
+ <p>Выбери объём обучения и нажми «Сравнить». При первом запуске этапа загрузится около 91 МБ. Твой текст и оценки остаются в этой вкладке. Скачай серию до перезагрузки страницы.</p>
+ <p>Для обеих сторон совпадают температура, длина и последовательность случайных чисел. При температуре 0 всегда выбирается самый вероятный токен. При другой температуре выбор идёт среди 40 вариантов.</p>
+ <p>Отметь несколько ответов, затем раскрой стороны. После раскрытия голосование закроется до новой серии. Это личная проверка впечатлений.</p>
+</dialog>
+</body></html>

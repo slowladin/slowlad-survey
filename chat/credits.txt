@@ -1,0 +1,23 @@
+SlowKnight · Text comparison
+Two 11,383,680-parameter models trained for this experiment. The weights on this page are the matched pair at three stages of text training. No original chess checkpoints, training states or prompts are distributed here.
+
+Architecture based on Chess-LM S by Ashish Sinha
+https://huggingface.co/sinha/chess-lm
+
+One model started with our decoder trained on Lichess games. The other started from random weights. Both received the same new tied word embeddings. We trained on equal numbers of Russian and English text tokens, with a shared byte-level BPE vocabulary. The models continue passages and can produce erroneous, repetitive or offensive text.
+
+Wikimedia contributors, Russian and English Wikipedia, 2023-11-01
+https://huggingface.co/datasets/wikimedia/wikipedia/tree/b04c8d1ceb2f5cd4588862100d08de323dccfbaa
+https://ru.wikipedia.org/ and https://en.wikipedia.org/
+CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+GFDL https://www.gnu.org/licenses/fdl-1.3.html
+Text was selected, sometimes prefixed by a title question, tokenized and split into windows.
+
+Lichess open database https://database.lichess.org/ (CC0)
+Lichess Standard Rated UCI conversion by malcouffe (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Filtered on ratings, clocks and termination, truncated and converted to move tokens.
+https://huggingface.co/datasets/malcouffe/lichess-standard-rated-2025-09-uci
+https://huggingface.co/datasets/malcouffe/lichess-standard-rated-2025-10-uci
+https://huggingface.co/datasets/malcouffe/lichess-standard-rated-2025-11-uci
+https://huggingface.co/datasets/malcouffe/lichess-standard-rated-2025-12-uci
