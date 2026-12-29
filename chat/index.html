@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#f6f5f0">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>Два продолжения · SlowKnight Lab</title>
+  <title>Два продолжения на русском · SlowKnight Lab</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./chat.css">
-  <script type="module" src="./app.mjs"></script>
+  <link rel="stylesheet" href="./ru.css">
+  <script type="module" src="./ru-app.mjs"></script>
 </head>
 <body>
 <main>
@@ -20,18 +20,16 @@
 <section class="hero">
  <div><div class="kicker"><i></i><span id="mode">Слепое сравнение</span></div>
  <h1>Два продолжения</h1>
- <p>Одна модель сначала училась на шахматных партиях. Другая сразу читала тексты. <br>Дай им одно начало и попробуй угадать, где какая.</p></div>
- <fieldset><legend>Текстовых токенов на модель</legend>
-   <div class="steps">
-     <label><input name="stage" value="500" type="radio"><span>32,8 млн</span></label>
-     <label><input name="stage" value="1500" type="radio"><span>98,3 млн</span></label>
-     <label><input name="stage" value="4000" type="radio" checked><span>262,1 млн</span></label>
-   </div>
- </fieldset>
+ <p>Одна модель сначала училась на шахматных партиях. Другая сразу читала тексты. <br>Дай им одно начало на русском и попробуй угадать, где какая.</p></div>
+ <aside class="edition">
+   <div><b>Русская пара</b><span>RU</span></div>
+   <small>40,6 млн параметров · 262,1 млн токенов</small>
+   <a href="./archive.html">Архив RU / EN · 3 этапа →</a>
+ </aside>
 </section>
 <section class="compose">
  <div class="inline"><label for="prompt">Начало текста</label>
- <div class="examples"><button id="ru">Пример RU</button><button id="en">Example EN</button></div></div>
+ <div class="examples"><button id="ru">Наука</button><button id="plan">Тренировки</button></div></div>
  <textarea id="prompt" rows="2" maxlength="1024" placeholder="Например, «Чтобы проверить свою гипотезу, исследователь решил»" autocomplete="off" spellcheck="false"></textarea>
  <div class="inline formrow">
   <div class="params">
@@ -55,16 +53,25 @@
  <article><div class="inline"><h2><b>B</b><span id="name1">Модель B</span></h2><small id="count1"></small></div><div id="answer1" class="answer" dir="auto"></div></article>
 </section>
 <div class="votes"><span id="ask">Какое продолжение лучше?</span><button id="left" disabled>Выбираю A</button><button id="tie" disabled>Наравне</button><button id="right" disabled>Выбираю B</button></div>
-<footer class="inline"><div><div id="score">Порядок сторон постоянный в пределах серии.</div><small>11,38 млн параметров · RU / EN · <a href="./credits.txt" target="_blank" rel="noopener">Источники</a></small></div>
+<footer class="inline"><div><div id="score">Порядок сторон постоянный в пределах серии.</div><small>40,6 млн параметров · RU · <a href="./credits.txt" target="_blank" rel="noopener">Источники</a></small></div>
  <div class="actions"><button id="export" disabled>Скачать серию</button><button id="reset" disabled>Новая серия</button></div>
 </footer>
 </main>
+<dialog id="decision" aria-labelledby="question" aria-describedby="consequence">
+ <h2 id="question"></h2>
+ <p id="consequence"></p>
+ <form method="dialog" class="actions" style="margin-top:22px;flex-wrap:wrap">
+  <button value="cancel" autofocus>Отмена</button>
+  <button id="accept" class="primary" value="yes">Подтвердить</button>
+ </form>
+</dialog>
 <dialog id="about">
  <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
  <h2>Как сравнивать</h2>
- <p>Обе модели дописывают фрагмент на русском или английском. Попробуй начать рассказ или статью. Модели могут повторяться и ошибаться в фактах.</p>
- <p>В основе первой модели SlowKnight 01 с опытом в миллиард шахматных ходов и отметок конца партии. У второй начальные веса случайные. Затем обе читали один и тот же текст из Википедии, поровну токенов каждого языка.</p>
- <p>Выбери объём обучения и нажми «Сравнить». При первом запуске этапа загрузится около 91 МБ. Твой текст и оценки остаются в этой вкладке. Скачай серию до перезагрузки страницы.</p>
+ <p>Введи начало рассказа или статьи на русском. Обе модели продолжают текст. Они могут повторяться, придумывать факты и терять тему.</p>
+ <p>Одна модель сначала училась предсказывать ходы и конец шахматной партии на миллиарде токенов. У второй начальные веса случайные. Затем обе читали один и тот же фрагмент русской Википедии объёмом 262,1 млн токенов.</p>
+ <p>Для каждой стороны сравнили версии на 11,38 и 40,6 млн параметров. Здесь показаны те, у которых меньше ошибка предсказания следующего токена на 512 отложенных статьях. Связность продолжений оцениваешь ты.</p>
+ <p>При первом сравнении загрузится около 325 МБ. Если есть место, браузер сохранит модели для повторного использования. Твой текст и оценки остаются в этой вкладке. Скачай серию до перезагрузки страницы.</p>
  <p>Для обеих сторон совпадают температура, длина и последовательность случайных чисел. При температуре 0 всегда выбирается самый вероятный токен. При другой температуре выбор идёт среди 40 вариантов.</p>
  <p>Отметь несколько ответов, затем раскрой стороны. После раскрытия голосование закроется до новой серии. Это личная проверка впечатлений.</p>
 </dialog>

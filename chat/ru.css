@@ -1,0 +1,6 @@
+@import url("./chat.css");
+.edition{display:grid;gap:6px;min-width:276px;border-left:2px solid var(--accent);padding:2px 0 2px 18px}
+.edition div{display:flex;align-items:center;gap:9px}
+.edition span{font-size:11px;font-weight:650;letter-spacing:.07em;color:var(--accent);background:var(--soft);border-radius:5px;padding:3px 6px}
+.edition a{font-size:14px;color:var(--accent);width:fit-content}
+@media(max-width:850px){.edition{min-width:0;gap:4px;padding-left:13px}}

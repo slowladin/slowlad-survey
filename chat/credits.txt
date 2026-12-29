@@ -1,3 +1,13 @@
+SlowKnight RU · Russian-only text comparison
+The Russian pair uses the final checkpoints with the lowest validation loss
+within each branch on 512 held-out article openings. Each model saw
+262,144,000 text targets from the Russian Wikipedia edition using the same
+new 1,971-token byte-level vocabulary. The chess branch first saw one billion
+move and end-of-game targets. The other branch started directly with text.
+This is a continuation demo. Generated passages can be misleading or offensive.
+See the source and license information below the archive description.
+
+Archive · RU / EN
 SlowKnight · Text comparison
 Two 11,383,680-parameter models trained for this experiment. The weights on this page are the matched pair at three stages of text training. No original chess checkpoints, training states or prompts are distributed here.
 
