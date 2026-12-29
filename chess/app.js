@@ -105,7 +105,7 @@ function render(){
 import {MODEL} from "./weights.mjs";
 import {Match} from "./match.mjs";
 const worker=new Worker(new URL("./worker.mjs",import.meta.url),{type:"module"});
-const descriptor={name:"Chess-LM S",detail:"1 млрд токенов",sha256:MODEL.sha};
+const descriptor={name:"SlowKnight 01",detail:"1 млрд токенов",sha256:MODEL.sha};
 let match=new Match(descriptor), ready=false, pending=null, pg="", jsfile="";
 const discard=url=>{if(url)URL.revokeObjectURL(url)};
 function links(){
