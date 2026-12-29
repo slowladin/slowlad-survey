@@ -62,6 +62,9 @@ function drawPanel(){
  $('side').textContent=done?(ends[game.reason]||game.reason):'Вы играете '+(game.side==='white'?'белыми':'чёрными');
  $('mode').textContent=done?game.result:game.mode==='strict'?'Строгий режим':'С фильтром';
  $('model').textContent=game.model.name;
+ const active=MODELS.find(m=>m.id===game.model.id);
+ $('paramCount').textContent=active.width===640?'40,6 млн':'11,4 млн';
+ $('layerCount').textContent=active.layers||6;
  $('source').textContent=game.model.detail;
  $('filterLabel').textContent=game.mode==='strict'?'Ошибки':'Замены';
  $('invalid').textContent=game.invalid+' / '+game.calls;
@@ -103,7 +106,7 @@ function render(){
  cancelDrag();drawBoard();drawPanel();clearTimeout(timer);
  if(!over()&&!game.humanTurn&&!busy)timer=setTimeout(()=>act('bot'),360)
 }
-import {MODELS} from "./weights.mjs?v=3";
+import {MODELS} from "./weights.mjs?v=4";
 import {Match} from "./match.mjs";
 const descriptor=m=>({id:m.id,name:m.title,detail:m.detail,sha256:m.sha});
 let worker,loading,retry,match=new Match(descriptor(MODELS[0])),ready=false,pending=null,pg="",jsfile="";
@@ -181,10 +184,10 @@ function switchTo(next){
   const tag=document.querySelector(".active-side");
   if(tag)tag.textContent="Загрузка…";
   $("turn").textContent="Загрузка модели…";
-  $("side").textContent=model.title+" · 46 МБ";
+  $("side").textContent=model.title+" · "+Math.round(model.size/1e6)+" МБ";
   $("mode").textContent="";
   try{
-    const candidate=new Worker(new URL("./worker.mjs?v=3",import.meta.url),{type:"module"});
+    const candidate=new Worker(new URL("./worker.mjs?v=4",import.meta.url),{type:"module"});
     loading=candidate;
     candidate.onerror=()=>{if(loading===candidate)failure();};
     candidate.onmessage=({data})=>{

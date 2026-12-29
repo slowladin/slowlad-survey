@@ -1,5 +1,6 @@
 Chess Lab. Local inference using our own weights, with no search engine.
 Model architecture based on Chess-LM S by Ashish Sinha, https://huggingface.co/sinha/chess-lm
+SlowKnight 41M uses 8 layers with 10 heads at width 640 and 40,604,800 parameters.
 Training data from Lichess https://database.lichess.org/ (CC0).
 Lichess Standard Rated UCI conversion by malcouffe, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 We filtered for rating, termination and clock, truncated games, split and tokenized them.
