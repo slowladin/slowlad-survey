@@ -31,13 +31,14 @@ function gelu(x) {
   return x*(x<0?neg:1-neg);
 }
 
-function tensors(bytes){
+function tensors(bytes,model){
   const headerSize=Number(new DataView(bytes).getBigUint64(0,true));
   if(headerSize<=0||headerSize>65536||headerSize%8)throw Error("Header");
   const header=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,8,headerSize)));
   const at=8+headerSize;
   const meta=header.__metadata__;
-  if(meta?.run!=="personal-v1"||meta?.tokens!=="1000000000"||meta?.format!=="cbl-chess-s-v1")throw Error("Version");
+  if(meta?.run!=="personal-v1"||meta?.tokens!==model.tokens||meta?.format!=="cbl-chess-s-v1"||
+    (meta.stage??null)!==model.stage||meta.arm!=="A")throw Error("Version");
   return function(name,n) {
     const item=header[name], [lo,hi]=item.data_offsets;
     if(item.dtype!=="F32"||hi-lo!==n*4||lo<0||at+hi>bytes.byteLength)throw Error(name);
@@ -46,8 +47,8 @@ function tensors(bytes){
 }
 
 export class Decoder {
-  constructor(bytes){
-    const read=tensors(bytes);
+  constructor(bytes,model){
+    const read=tensors(bytes,model);
     this.table=read("wte.weight",N*D);
     this.g=read("ln_f.weight",D);
     this.b=read("ln_f.bias",D);

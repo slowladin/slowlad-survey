@@ -30,6 +30,7 @@ function player(id,human){
  const tag=!over()&&game.humanTurn===human?'<span class="active-side">'+(human?'Ваш ход':'Ход модели')+'</span>':'';
  $(id).innerHTML='<div class="identity"><span class="avatar '+(black?'black ':'')+(human?'':'bot')+'" data-i="'+mark+'">'+svg(mark)+'</span><strong></strong></div>'+tag;
  $(id).querySelector('strong').textContent=human?'Вы':game.model.name;
+ if(!human)attachChooser($(id).querySelector('strong'));
 }
 function drawBoard(){
  const board=$('board'),last=game.moves.at(-1)?.uci||'';
@@ -61,7 +62,7 @@ function drawPanel(){
  $('side').textContent=done?(ends[game.reason]||game.reason):'Вы играете '+(game.side==='white'?'белыми':'чёрными');
  $('mode').textContent=done?game.result:game.mode==='strict'?'Строгий режим':'С фильтром';
  $('model').textContent=game.model.name;
- $('source').textContent='Обучена с нуля · 1 млрд токенов';
+ $('source').textContent=game.model.detail;
  $('filterLabel').textContent=game.mode==='strict'?'Ошибки':'Замены';
  $('invalid').textContent=game.invalid+' / '+game.calls;
  $('invalid').className=game.invalid?'bad':'';
@@ -102,11 +103,32 @@ function render(){
  cancelDrag();drawBoard();drawPanel();clearTimeout(timer);
  if(!over()&&!game.humanTurn&&!busy)timer=setTimeout(()=>act('bot'),360)
 }
-import {MODEL} from "./weights.mjs";
+import {MODELS} from "./weights.mjs?v=3";
 import {Match} from "./match.mjs";
-const worker=new Worker(new URL("./worker.mjs",import.meta.url),{type:"module"});
-const descriptor={name:"SlowKnight 01",detail:"1 млрд токенов",sha256:MODEL.sha};
-let match=new Match(descriptor), ready=false, pending=null, pg="", jsfile="";
+const descriptor=m=>({id:m.id,name:m.title,detail:m.detail,sha256:m.sha});
+let worker,loading,retry,match=new Match(descriptor(MODELS[0])),ready=false,pending=null,pg="",jsfile="";
+function attachChooser(strong){
+  if(MODELS.length===1)return;
+  const b=document.createElement("button");
+  b.id="choose";b.type="button";b.title="Выбрать соперника";
+  b.setAttribute("aria-label","Выбрать соперника · "+strong.textContent);
+  b.setAttribute("aria-haspopup","dialog");
+  b.onclick=()=>{if(!$("new").disabled)$("new").click();};
+  strong.replaceWith(b);b.append(strong);
+}
+function selectVersion(id){
+  const selectedModel=MODELS.find(m=>m.id===id);
+  $("settings").querySelector("form").elements.opponent.value=id;
+  $("bio").textContent=selectedModel.bio;
+}
+for(const m of MODELS){
+  const label=document.createElement("label"),radio=document.createElement("input");
+  radio.type="radio";radio.name="opponent";radio.value=m.id;
+  radio.setAttribute("aria-label",m.title);
+  radio.addEventListener("change",()=>selectVersion(m.id));
+  label.append(radio,m.label);$("versions").append(label);
+}
+$("opponents").hidden=MODELS.length===1;
 const discard=url=>{if(url)URL.revokeObjectURL(url)};
 function links(){
   discard(pg);discard(jsfile);
@@ -115,56 +137,100 @@ function links(){
   document.querySelectorAll("a[download='ChessLab.pgn']").forEach(a=>a.href=pg);
   $("json").href=jsfile;
 }
-function failure(){
-  ready=false;busy=true;clearTimeout(timer);
-  if(pending){pending.reject(Error("Model"));pending=null;}
+function finishLoad(){
   $("progress").hidden=true;
-  $("turn").textContent="Ошибка модели";
+  $("retry").hidden=true;
+  $("notice").hidden=true;
+  $("turn").setAttribute("aria-live","polite");
   document.body.classList.remove("loading");
-  document.querySelectorAll(".active-side").forEach(tag=>tag.remove());
-  $("retry").hidden=false;
-  $("flip").disabled=$("new").disabled=$("resign").disabled=$("undo").disabled=true;
-  announce("Не удалось запустить модель. Проверьте соединение и повторите загрузку.");
+  $("flip").disabled=false;
+  busy=false;
 }
-$("retry").onclick=()=>location.reload();
-worker.onerror=failure;
-worker.onmessage=({data})=>{
-  if(data.failure){failure();return;}
-  if(data.progress!==undefined){
-    $("progress").value=data.progress;
-    $("turn").textContent=data.progress===100?"Проверка модели…":"Загрузка модели · "+data.progress+"%";
-    const tag=document.querySelector(".active-side");
-    if(tag)tag.textContent=$("turn").textContent;
-    return;
+function failure(){
+  loading?.terminate();loading=null;
+  finishLoad();
+  if(ready){
+    render();
+    announce("Соперник не загрузился. Ваша партия сохранена. Повторите выбор в меню новой партии.");
+  }else{
+    busy=true;drawPanel();
+    $("turn").textContent="Ошибка загрузки";
+    $("new").disabled=false;
+    $("retry").hidden=false;
+    document.querySelectorAll(".active-side").forEach(tag=>tag.remove());
+    announce("Не удалось запустить модель. Повторите загрузку или выберите другого соперника.");
   }
-  if(data.ready){
-    ready=true;busy=false;document.body.classList.remove("loading");
-    $("flip").disabled=false;
-    $("turn").setAttribute("aria-live","polite");
-    $("progress").hidden=true;
-    $("notice").hidden=true;
-    render();links();return;
+}
+$("retry").onclick=()=>switchTo(retry);
+function switchTo(next){
+  clearTimeout(timer);
+  loading?.terminate();loading=null;
+  selected="";busy=true;
+  retry=next;
+  if(ready&&match.model.id===next.model.id){
+    activate(next);return;
   }
-  if(pending&&data.choice){pending.resolve(data.choice);pending=null;}
-};
-function start(){
-  game=match.view();busy=true;
-  render();links();
+  const model=MODELS.find(m=>m.id===next.model.id);
+  drawPanel();
+  $("notice").hidden=$("retry").hidden=true;
+  $("progress").hidden=false;$("progress").value=0;
   document.body.classList.add("loading");
   $("flip").disabled=true;
+  $("new").disabled=false;
   $("turn").setAttribute("aria-live","off");
-  document.querySelector(".active-side").textContent="Загрузка модели…";
+  const tag=document.querySelector(".active-side");
+  if(tag)tag.textContent="Загрузка…";
   $("turn").textContent="Загрузка модели…";
-  $("side").textContent="Размер модели · 46 МБ";
-  worker.postMessage({load:true});
+  $("side").textContent=model.title+" · 46 МБ";
+  $("mode").textContent="";
+  try{
+    const candidate=new Worker(new URL("./worker.mjs?v=3",import.meta.url),{type:"module"});
+    loading=candidate;
+    candidate.onerror=()=>{if(loading===candidate)failure();};
+    candidate.onmessage=({data})=>{
+      if(candidate!==loading)return;
+      if(data.progress!==undefined){
+        $("progress").value=data.progress;
+        $("turn").textContent=data.progress===100?"Проверка модели…":"Загрузка модели · "+data.progress+"%";
+        return;
+      }
+      if(!data.ready||data.id!==model.id||data.sha!==model.sha){failure();return;}
+      worker?.terminate();worker=candidate;loading=null;
+      worker.onerror=()=>{if(worker===candidate)crash();};
+      worker.onmessage=({data})=>{
+        if(worker!==candidate)return;
+        if(data.failure){crash();return;}
+        if(pending&&data.choice){pending.resolve(data.choice);pending=null;}
+      };
+      activate(next);
+    };
+    candidate.postMessage({load:true,id:model.id});
+  }catch{failure();}
+}
+function activate(next){
+  if(next!==match){flipped=false;tab(false);}
+  match=next;ready=true;finishLoad();
+  game=match.view();render();links();
+}
+function crash(){
+  worker?.terminate();worker=null;ready=false;
+  if(pending){pending.reject(Error("Model"));pending=null;return;}
+  retry=match;failure();
+}
+function start(){
+  game=match.view();busy=true;render();links();
+  switchTo(match);
 }
 async function act(action,extra={}){
+  if(action==="new"){
+    const model=MODELS.find(m=>m.id===extra.id);
+    if(model&&!pending)switchTo(new Match(descriptor(model),extra.side,extra.mode));
+    return;
+  }
   if(!ready||busy)return;
   clearTimeout(timer);selected="";busy=true;drawPanel();
   try{
-    if(action==="new"){
-      match=new Match(descriptor,extra.side,extra.mode);flipped=false;tab(false);
-    }else if(action==="undo"){
+    if(action==="undo"){
       match.undo();
     }else if(action==="resign"){
       match.resign();
@@ -179,7 +245,7 @@ async function act(action,extra={}){
     }
     game=match.view();busy=false;
     $("notice").hidden=true;render();links();
-  }catch{failure();}
+  }catch{crash();}
 }
 
 function pick(sq){
@@ -236,14 +302,14 @@ $('undo').onclick=()=>act('undo');$('resign').onclick=()=>show('giveup');
 $('about').onclick=()=>show('info');
 $('new').onclick=()=>{
  const f=$('settings').querySelector('form');
- f.elements.color.value=game.side;f.elements.mode.value=game.mode;
+ selectVersion(match.model.id);f.elements.color.value=game.side;f.elements.mode.value=game.mode;
  $('replace').hidden=!game.moves.length;show('settings')
 };
 $('settings').onclose=()=>{
  if($('settings').returnValue!=='start')return;
  const f=new FormData($('settings').querySelector('form'));
  let side=f.get('color');if(side==='random')side=Math.random()<.5?'white':'black';
- act('new',{side,mode:f.get('mode')})
+ act('new',{side,id:f.get('opponent'),mode:f.get('mode')})
 };
 $('giveup').onclose=()=>{if($('giveup').returnValue==='resign')act('resign')};
 $('promotion').onclose=()=>{const move=$('promotion').returnValue;if(move.length===5)act('play',{move})};
