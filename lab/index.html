@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#f8f7f2">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p+qIhyBQf5bqYS8DQfBar5NWs1wr19xtlW976UHjbY0='; style-src 'unsafe-inline'; connect-src http:; img-src data:; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EUL1edakoYpA6JIaJmKa77nRpOkg8VvwwBUI4K/egHA='; style-src 'unsafe-inline'; connect-src http:; img-src data:; form-action 'none'; base-uri 'none'">
 <title>SlowLad Lab · GPT-OSS 120B</title>
 <style>
 *{box-sizing:border-box}
@@ -65,12 +65,9 @@ dialog{background:var(--paper);color:var(--ink);border:1px solid var(--line);max
 </div></div>
 <dialog id="pair"><div class="row"><h2>Подключение</h2><button class="icon" id="close" aria-label="Закрыть">✕</button></div>
 <div id="setup">
-<p>Включите Tailscale. На настроенном ПК скопируйте команду и выполните её в PowerShell. Код сеанса попадёт в буфер обмена.</p>
-<button class="code" id="cmd"><span>ssh -o BatchMode=yes nvidia3 'cat ~/inference-lab/tmp/web-pair.txt' | Set-Clipboard</span><b>⧉</b></button>
-<p>Вставьте код ниже. Если браузер спросит, разрешите этой странице доступ к локальной сети. Используйте актуальный Chrome или Edge.</p>
-<label for="token">Код сеанса</label><input id="token" class="field" type="password" spellcheck="false" autocomplete="off" placeholder="Вставьте код из PowerShell">
-<div class="err" id="problem" role="alert"></div><button id="join" class="solid">Подключиться</button>
-</div><div id="linked" hidden><p>Модель подключена через Tailscale. При отключении ключ будет удалён из памяти страницы.</p><button class="solid" id="leave">Отключиться</button></div>
+<p>Доступ открыт для доверенного ПК в Tailscale. Разрешите Chrome или Edge доступ к локальной сети, если появится запрос.</p>
+<p>Ключ остаётся на риге. Страница передаёт сообщения напрямую по закрытой сети.</p><div class="err" id="problem" role="alert"></div><button id="join" class="solid">Подключиться</button>
+</div><div id="linked" hidden><p>Модель подключена напрямую через Tailscale. Отключение остановит отправку новых запросов из этой вкладки.</p><button class="solid" id="leave">Отключиться</button></div>
 </dialog><script>'use strict';
 const $=id=>document.getElementById(id);
 let session=null,historyList=[],controller=null,context=0;
@@ -83,21 +80,28 @@ function update(){
  $('setup').hidden=!!session;$('linked').hidden=!session;
  $('meter').textContent=context?'Окно · '+context.toLocaleString('ru')+' токенов':'Локальный инференс';
 }
-function connect(){update();$('problem').textContent='';$('pair').showModal();if(!session)$('token').focus()}
+function connect(){update();$('problem').textContent='';$('pair').showModal();if(!session)$('join').focus()}
 $('close').onclick=()=>$('pair').close();
-$('pair').onclose=()=>{$('token').value=''};
-$('status').onclick=connect;
-$('cmd').onclick=async()=>{try{await navigator.clipboard.writeText($('cmd').firstChild.textContent);$('cmd').lastChild.textContent='✓'}catch{$('problem').textContent='Скопируйте команду вручную.'}};
+
+$('status').onclick=()=>{connect();if(!session)$('join').click()};
+
 function client(s,path,opts={}){
- return fetch(s.base+path,{...opts,targetAddressSpace:'local',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{Authorization:'Bearer '+s.key,...(opts.body?{'Content-Type':'application/json'}:{})}});
+ return fetch(s.base+path,{...opts,targetAddressSpace:'local',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{'X-SlowLab':'chat-v1',...(opts.body?{'Content-Type':'application/json'}:{})}});
 }
-function description(code){return ({401:'Код устарел. Подключитесь с новым кодом.',403:'Нет доступа к API с этого адреса.',400:'Проверьте длину запроса. Для длинного диалога начните новый чат.',503:'Модель загружается. Попробуйте через минуту.',429:'Сервер занят. Повторите запрос позже.'})[code]||'Ошибка сервера ('+code+').'}
+function description(code){return ({401:'Сеанс завершён. Запустите модель на риге.',403:'Доступ только с доверенного ПК в Tailscale.',400:'Проверьте длину запроса. Для длинного диалога начните новый чат.',503:'Модель загружается. Попробуйте через минуту.',429:'Сервер занят. Повторите запрос позже.'})[code]||'Ошибка сервера ('+code+').'}
 const offline='Нет соединения. Проверьте Tailscale, разрешение локальной сети для сайта и запуск сервера.';
 $('join').onclick=async()=>{
- const code=$('token').value.trim().match(/^SL1-(100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3})-([a-f0-9]{48})$/);
  const problem=$('problem');
- if(!code||code[1].split('.').some(x=>Number(x)>255)){problem.textContent='Нужен код текущего сеанса из PowerShell.';return}
- const s={base:'http://'+code[1]+':18081',key:code[2]};
+ let host='nvidia3';
+ if(location.hash.startsWith('#rig=')){
+   const address=location.hash.slice(5);
+   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(address));
+   if(Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')!=='5dfb13f6b720756702762b36ca99be53345d455124db44885cf5529bda01a4b5'){
+     problem.textContent='Неизвестный адрес рига.';return
+   }
+   host=address
+ }
+ const s={base:'http://'+host+':18082'};
  $('join').disabled=true;$('join').textContent='Проверяем…';problem.textContent='';
  try{
  const r=await client(s,'/v1/models',{signal:AbortSignal.timeout(30000)});
@@ -110,7 +114,7 @@ $('join').onclick=async()=>{
  }catch(e){problem.textContent=e instanceof TypeError||e.name==='TimeoutError'?offline:e.message}
  finally{$('join').disabled=false;$('join').textContent='Подключиться'}
 };
-$('token').onkeydown=e=>{if(e.key==='Enter')$('join').click()};
+
 $('leave').onclick=()=>{session=null;context=0;update();$('pair').close()};
 $('new').onclick=()=>{if(controller)return;historyList=[];feed.replaceChildren();$('intro').hidden=false;err.textContent='';input.value='';input.style.height='auto';input.focus();update()};
 input.oninput=()=>{input.style.height='auto';input.style.height=input.scrollHeight+'px'};
