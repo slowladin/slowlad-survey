@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Шарики во вращающемся шестиугольнике</title>
+<style>
+    body {
+        margin: 0;
+        overflow: hidden;
+        background:#111;
+        font-family: sans-serif;
+        color:#eee;
+        user-select:none;
+    }
+    #canvas {
+        display:block;
+        background:#222;
+        margin:0 auto;
+    }
+    #controls {
+        position:fixed;
+        left:50%;
+        bottom:20px;
+        transform:translateX(-50%);
+        background:#333;
+        padding:10px 15px;
+        border-radius:8px;
+        box-shadow:0 0 10px rgba(0,0,0,.5);
+    }
+    #controls label {
+        margin-right:10px;
+    }
+    #speedValue {
+        display:inline-block;
+        width:40px;
+        text-align:right;
+    }
+    button {
+        margin-left:10px;
+        padding:5px 12px;
+        background:#555;
+        border:none;
+        color:#fff;
+        border-radius:4px;
+        cursor:pointer;
+    }
+    button:hover {
+        background:#666;
+    }
+    /* Сохраняем координаты 800 × 800 и вписываем поле в экран. */
+    body {
+        height: 100vh;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+    }
+    #canvas {
+        width: min(800px, 100vw, calc(100vh - 96px));
+        width: min(800px, 100vw, calc(100dvh - 96px));
+        height: auto;
+        aspect-ratio: 1;
+    }
+    #controls {
+        position: static;
+        transform: none;
+        box-sizing: border-box;
+        max-width: calc(100% - 16px);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+    #controls label { display: flex; align-items: center; gap: 8px; margin: 0; }
+    #speedSlider { max-width: 35vw; }
+    @media (max-width: 580px) {
+        #controls { font-size: 14px; padding: 6px 10px; }
+        #controls label { width: 100%; justify-content: center; }
+        #speedSlider { flex: 1; min-width: 50px; }
+        button { min-height: 34px; }
+    }
+</style>
+</head>
+<body>
+
+<canvas id="canvas" width="800" height="800"></canvas>
+
+<div id="controls">
+    <label>Скорость вращения:
+        <input id="speedSlider" type="range" min="-2" max="2" step="0.01" value="0.5">
+    </label>
+    <span id="speedValue">0.50</span> rad/s
+    <button id="pauseBtn">Пауза</button>
+</div>
+
+<script>
+/* -------------------------------------------------------------
+   Константы и глобальные переменные
+------------------------------------------------------------- */
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+const W = canvas.width;
+const H = canvas.height;
+const CENTER = {x: W/2, y: H/2};
+
+const HEX_RADIUS = 300;               // радиус вписанной окружности (до вершин)
+const BALL_COUNT = 5;
+const GRAVITY = 500;                  // px/s²
+const FRICTION = 0.2;                 // коэффициент демпфирования (1/s)
+const ELASTICITY = 1.0;               // коэффициент упругости столкновений (1 = полностью упруго)
+
+let angularSpeed = parseFloat(document.getElementById('speedSlider').value); // рад/с
+let rotationAngle = 0;                // текущий угол вращения (рад)
+let paused = false;
+let lastTime = null;
+
+/* -------------------------------------------------------------
+   Описание шарика
+------------------------------------------------------------- */
+class Ball {
+    constructor(x, y, radius, mass, color) {
+        this.x = x;
+        this.y = y;
+        this.vx = (Math.random()*200-100); // небольшая начальная скорость
+        this.vy = (Math.random()*200-100);
+        this.r = radius;
+        this.m = mass;
+        this.color = color;
+    }
+}
+
+/* -------------------------------------------------------------
+   Инициализация шариков
+------------------------------------------------------------- */
+const balls = [];
+
+function randomBetween(min, max) {
+    return Math.random() * (max - min) + min;
+}
+
+// генерируем случайный цвет
+function randomColor() {
+    const hue = Math.floor(Math.random()*360);
+    return `hsl(${hue},70%,60%)`;
+}
+
+// проверка пересечения с уже существующими шариками
+function isFree(x, y, r) {
+    for (let b of balls) {
+        const dx = b.x - x;
+        const dy = b.y - y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < b.r + r + 2) return false;
+    }
+    return true;
+}
+
+// генерируем шарики внутри шестиугольника без пересечений
+while (balls.length < BALL_COUNT) {
+    const radius = randomBetween(15, 30);
+    const mass = radius*radius; // масса ∝ площади
+    // случайная позиция в полярных координатах внутри вписанной окружности
+    const angle = Math.random()*2*Math.PI;
+    const maxR = HEX_RADIUS - radius - 5;
+    const rad = Math.random()*maxR;
+    const x = CENTER.x + rad*Math.cos(angle);
+    const y = CENTER.y + rad*Math.sin(angle);
+    if (isFree(x, y, radius)) {
+        balls.push(new Ball(x, y, radius, mass, randomColor()));
+    }
+}
+
+/* -------------------------------------------------------------
+   Геометрия шестиугольника
+------------------------------------------------------------- */
+function getHexVertices() {
+    const verts = [];
+    for (let i = 0; i < 6; i++) {
+        const a = rotationAngle + i * Math.PI/3; // 60°
+        const vx = CENTER.x + HEX_RADIUS * Math.cos(a);
+        const vy = CENTER.y + HEX_RADIUS * Math.sin(a);
+        verts.push({x: vx, y: vy});
+    }
+    return verts;
+}
+
+/* -------------------------------------------------------------
+   Физика
+------------------------------------------------------------- */
+function update(dt) {
+    // вращаем шестиугольник
+    rotationAngle += angularSpeed * dt;
+
+    // 1) гравитация + глобальное трение
+    for (let b of balls) {
+        b.vy += GRAVITY * dt;
+        // демпфирование (моделирует воздушное сопротивление)
+        b.vx *= (1 - FRICTION * dt);
+        b.vy *= (1 - FRICTION * dt);
+        // перемещение
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+    }
+
+    // 2) столкновения шариков со стенками шестиугольника
+    const verts = getHexVertices(); // массив из 6 точек
+    for (let b of balls) {
+        // проверяем каждое ребро
+        for (let i = 0; i < 6; i++) {
+            const p1 = verts[i];
+            const p2 = verts[(i+1)%6];
+            const edge = {x: p2.x - p1.x, y: p2.y - p1.y};
+
+            // inward normal (указана в сторону центра)
+            const n = {x: -edge.y, y: edge.x};
+            const nLen = Math.hypot(n.x, n.y);
+            n.x /= nLen; n.y /= nLen;
+
+            // подписанное расстояние от центра шарика до линии ребра
+            const dx = b.x - p1.x;
+            const dy = b.y - p1.y;
+            const dist = dx * n.x + dy * n.y; // >0 – внутри, <0 – снаружи
+
+            if (dist < b.r) {
+                // находим ближайшую точку на отрезке к центру шарика
+                const t = Math.max(0, Math.min(1,
+                    ((b.x - p1.x) * edge.x + (b.y - p1.y) * edge.y) /
+                    (edge.x*edge.x + edge.y*edge.y)
+                ));
+                const closest = {x: p1.x + edge.x * t, y: p1.y + edge.y * t};
+
+                // скорость стенки в точке контакта (т.к. стенка вращается)
+                const rx = closest.x - CENTER.x;
+                const ry = closest.y - CENTER.y;
+                const vWall = {
+                    x: -angularSpeed * ry,
+                    y:  angularSpeed * rx
+                };
+
+                // относительная скорость шарика к стенке
+                const vRel = {x: b.vx - vWall.x, y: b.vy - vWall.y};
+                const vRelNormal = vRel.x * n.x + vRel.y * n.y;
+
+                // если шарик движется к стенке – отражаем
+                if (vRelNormal < 0) {
+                    // отражаем нормальную компоненту относительной скорости
+                    const vRelRef = {
+                        x: vRel.x - 2 * vRelNormal * n.x,
+                        y: vRel.y - 2 * vRelNormal * n.y
+                    };
+                    // получаем новую абсолютную скорость шарика
+                    b.vx = vRelRef.x + vWall.x;
+                    b.vy = vRelRef.y + vWall.y;
+                }
+
+                // корректируем положение, чтобы шарик не "застрял" в стенке
+                const penetration = b.r - dist;
+                b.x += penetration * n.x;
+                b.y += penetration * n.y;
+            }
+        }
+    }
+
+    // 3) столкновения шариков друг с другом
+    for (let i = 0; i < balls.length; i++) {
+        for (let j = i+1; j < balls.length; j++) {
+            const A = balls[i];
+            const B = balls[j];
+            const dx = B.x - A.x;
+            const dy = B.y - A.y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = A.r + B.r;
+            if (dist < minDist) {
+                // единичный вектор от A к B
+                const nx = dx / dist;
+                const ny = dy / dist;
+
+                // относительная скорость B относительно A
+                const rvx = B.vx - A.vx;
+                const rvy = B.vy - A.vy;
+                const velAlongNormal = rvx * nx + rvy * ny; // <0 → приближение
+
+                if (velAlongNormal >= 0) continue; // уже расходятся
+
+                const j = -(1 + ELASTICITY) * velAlongNormal / (1 / A.m + 1 / B.m);
+                A.vx -= j * nx / A.m;
+                A.vy -= j * ny / A.m;
+                B.vx += j * nx / B.m;
+                B.vy += j * ny / B.m;
+
+                // небольшая позиционная коррекция, чтобы избавиться от проникновения
+                const penetration = minDist - dist;
+                const totalInvMass = 1/A.m + 1/B.m;
+                const correction = penetration / totalInvMass;
+                const correctionX = nx * correction;
+                const correctionY = ny * correction;
+
+                A.x -= correctionX * (1/A.m);
+                A.y -= correctionY * (1/A.m);
+                B.x += correctionX * (1/B.m);
+                B.y += correctionY * (1/B.m);
+            }
+        }
+    }
+}
+
+/* -------------------------------------------------------------
+   Рендеринг
+------------------------------------------------------------- */
+function draw() {
+    ctx.clearRect(0,0,W,H);
+
+    // рисуем шестиугольник
+    const verts = getHexVertices();
+    ctx.beginPath();
+    ctx.moveTo(verts[0].x, verts[0].y);
+    for (let i = 1; i < verts.length; i++) {
+        ctx.lineTo(verts[i].x, verts[i].y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = '#888';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // рисуем шарики
+    for (let b of balls) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+        ctx.fillStyle = b.color;
+        ctx.fill();
+        // небольшая тень для объёма
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+    }
+}
+
+/* -------------------------------------------------------------
+   Главный цикл анимации
+------------------------------------------------------------- */
+function animate(timestamp) {
+    if (!lastTime) lastTime = timestamp;
+    const dt = (timestamp - lastTime) / 1000; // секунды
+    lastTime = timestamp;
+
+    if (!paused) update(dt);
+    draw();
+
+    requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+/* -------------------------------------------------------------
+   UI – ползунок скорости и кнопка паузы
+------------------------------------------------------------- */
+const speedSlider = document.getElementById('speedSlider');
+const speedValue = document.getElementById('speedValue');
+const pauseBtn = document.getElementById('pauseBtn');
+
+function updateSpeedDisplay() {
+    speedValue.textContent = angularSpeed.toFixed(2);
+}
+speedSlider.addEventListener('input', () => {
+    angularSpeed = parseFloat(speedSlider.value);
+    updateSpeedDisplay();
+});
+updateSpeedDisplay();
+
+pauseBtn.addEventListener('click', () => {
+    paused = !paused;
+    pauseBtn.textContent = paused ? 'Продолжить' : 'Пауза';
+});
+</script>
+
+</body>
+</html>
